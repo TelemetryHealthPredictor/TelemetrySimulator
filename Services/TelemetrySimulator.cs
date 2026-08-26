@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Text;
 using SharpPcap;
 using SharpPcap.LibPcap;
@@ -8,69 +9,65 @@ namespace Telemetry_Simulator.Services
 {
     public class TelemetrySimulator
     {
+        private Stopwatch stopwatch = null!;
+        private TimeSpan initialTime;
+        private bool firstPacket;
+
         public void StartSimulation(LibPcapLiveDevice device, List<string> pcapFiles)
         {
-            int totalBytes = 0;
-            int totalPackets = 0;
+            stopwatch = new Stopwatch();
+            initialTime = default;
+            firstPacket = true;
 
-            // First pass: open each file one at a time, sum its packets' byte lengths, then close it
-            // (via the using block) before moving to the next file, so its data isn't held in memory.
-            foreach (string filePath in pcapFiles)
-            {
-                using CaptureFileReaderDevice sizingReader = new CaptureFileReaderDevice(filePath);
-                sizingReader.Open();
-
-                PacketCapture sizingCapture;
-                while (sizingReader.GetNextPacket(out sizingCapture) == GetPacketStatus.PacketRead)
-                {
-                    totalBytes += sizingCapture.Data.Length;
-                    totalPackets++;
-                }
-            }
-
-            if (totalPackets == 0)
-            {
-                Console.WriteLine("No packets found across the given files.");
-                return;
-            }
-
-            Console.WriteLine($"Found {totalPackets} packet(s) totaling {totalBytes} byte(s) across all files.");
-
-            // SendQueue's internal record overhead (its own header per packet) means the raw
-            // payload byte total isn't quite enough headroom; pad generously to be safe.
-            SendQueue queue = new SendQueue(totalBytes + (totalPackets * 32));
-
-            // Second pass: same one-file-at-a-time discipline, this time actually enqueuing each
-            // packet. Each reader is disposed at the end of its iteration before the next file opens,
-            // so only the current file's packets are in memory — already-enqueued packets live inside
-            // the SendQueue's own buffer, not in any per-file collection we're holding onto.
             foreach (string filePath in pcapFiles)
             {
                 using CaptureFileReaderDevice reader = new CaptureFileReaderDevice(filePath);
                 reader.Open();
 
-                PacketCapture capture;
-                while (reader.GetNextPacket(out capture) == GetPacketStatus.PacketRead)
-                {
-                    RawCapture rawPacket = capture.GetPacket();
+                HandleFile(reader, device);
+            }
+        }
 
-                    if (!queue.Add(rawPacket))
-                    {
-                        Console.WriteLine("Error: send queue capacity exceeded unexpectedly. Aborting.");
-                        return;
-                    }
+        private void HandleFile(CaptureFileReaderDevice reader, LibPcapLiveDevice device)
+        {
+            PacketCapture packetCapture;
+            while (reader.GetNextPacket(out packetCapture) == GetPacketStatus.PacketRead)
+            {
+                RawCapture packet = packetCapture.GetPacket();
+                TimeSpan timeSpan = TimeSpan.FromTicks(packet.Timeval.Date.Ticks);
+
+                if (firstPacket)
+                {
+                    initialTime = timeSpan;
+                    stopwatch.Start();
+                    firstPacket = false;
                 }
 
-                // reader (and this file's captured data) is disposed here, before the next file opens.
+                TimeSpan timeToElapse = timeSpan - initialTime;
+                WaitForSend(timeToElapse);
+
+                device.SendPacket(packet.Data);
+            }
+        }
+
+        private void WaitForSend(TimeSpan timeToElapse)
+        {
+            TimeSpan remainingTime = timeToElapse - stopwatch.Elapsed;
+
+            if (remainingTime <= TimeSpan.Zero)
+            {
+                return;
             }
 
-            Console.WriteLine("Transmitting...");
+            if (remainingTime > TimeSpan.FromMilliseconds(2))
+            {
+                Thread.Sleep(remainingTime - TimeSpan.FromMilliseconds(2));
+            }
 
-            // Synced mode replays packets spaced according to their original pcap timestamps,
-            // now applied across the entire multi-file stream rather than resetting per file.
-            int result = queue.Transmit(device, SendQueueTransmitModes.Synchronized);
-
-            Console.WriteLine($"Sent {totalPackets} packet(s), {result} byte(s) transmitted.");
+            while (stopwatch.Elapsed < remainingTime)
+            {
+                Thread.SpinWait(50);
+            }
         }
     }
 }
