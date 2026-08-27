@@ -24,6 +24,8 @@ namespace Telemetry_Simulator.Services
                 using CaptureFileReaderDevice reader = new CaptureFileReaderDevice(filePath);
                 reader.Open();
 
+                Console.WriteLine($"Handling file {filePath}");
+
                 HandleFile(reader, device);
             }
         }
@@ -45,6 +47,10 @@ namespace Telemetry_Simulator.Services
 
                 TimeSpan timeToElapse = timeSpan - initialTime;
                 WaitForSend(timeToElapse);
+
+                Console.WriteLine($"Device: {device.Description}");
+
+                Console.WriteLine($"Packet: {packet.Data}");
 
                 device.SendPacket(packet.Data);
             }
