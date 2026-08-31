@@ -29,31 +29,15 @@ namespace Telemetry_Simulator.Build
             List<string> pcapFiles;
             LibPcapLiveDevice device;
 
-            try
-            {
-                pcapFiles = fileHandler.GetFiles();
-            }
-            catch (FileLoadException ex)
-            {
-                Console.WriteLine(ex.Message);
-                return;
-            }
+            pcapFiles = fileHandler.GetFiles();
 
-            try
-            {
-                device = deviceService.Device;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine(ex.Message);
-                return;
-            }
+            device = deviceService.Device;
 
             using (device)
             {
                 device.Open(DeviceModes.Promiscuous);
 
-                telemetrySimulator.StartSimulation(device, pcapFiles);
+                _ = telemetrySimulator.StartSimulation(device, pcapFiles);
             }
 
             Console.WriteLine("\nDone. Press Enter to exit.");

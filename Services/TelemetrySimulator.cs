@@ -9,15 +9,13 @@ namespace Telemetry_Simulator.Services
 {
     public class TelemetrySimulator
     {
-        private Stopwatch stopwatch = null!;
-        private TimeSpan initialTime;
-        private bool firstPacket;
+        private DateTime initialTime;
+        private DateTime simStartTime;
 
-        public void StartSimulation(LibPcapLiveDevice device, List<string> pcapFiles)
+        public async Task StartSimulation(LibPcapLiveDevice device, List<string> pcapFiles)
         {
-            stopwatch = new Stopwatch();
-            initialTime = default;
-            firstPacket = true;
+            initialTime = FindInitialTime(pcapFiles[0]);
+            simStartTime = DateTime.Now;
 
             foreach (string filePath in pcapFiles)
             {
@@ -26,27 +24,21 @@ namespace Telemetry_Simulator.Services
 
                 Console.WriteLine($"Handling file {filePath}");
 
-                HandleFile(reader, device);
+                await HandleFile(reader, device);
             }
         }
 
-        private void HandleFile(CaptureFileReaderDevice reader, LibPcapLiveDevice device)
+        private async Task HandleFile(CaptureFileReaderDevice reader, LibPcapLiveDevice device)
         {
             PacketCapture packetCapture;
+
             while (reader.GetNextPacket(out packetCapture) == GetPacketStatus.PacketRead)
             {
                 RawCapture packet = packetCapture.GetPacket();
-                TimeSpan timeSpan = TimeSpan.FromTicks(packet.Timeval.Date.Ticks);
 
-                if (firstPacket)
-                {
-                    initialTime = timeSpan;
-                    stopwatch.Start();
-                    firstPacket = false;
-                }
+                DateTime curPacketTime = packet.Timeval.Date;
 
-                TimeSpan timeToElapse = timeSpan - initialTime;
-                WaitForSend(timeToElapse);
+                await WaitForSend(curPacketTime);
 
                 Console.WriteLine($"Device: {device.Description}");
 
@@ -56,24 +48,31 @@ namespace Telemetry_Simulator.Services
             }
         }
 
-        private void WaitForSend(TimeSpan timeToElapse)
+        private async Task WaitForSend(DateTime curPacketTime)
         {
-            TimeSpan remainingTime = timeToElapse - stopwatch.Elapsed;
+            TimeSpan timeToElapse = curPacketTime - initialTime;
+            TimeSpan elapsedTime = DateTime.Now - simStartTime;
+            TimeSpan remainingTime = timeToElapse - elapsedTime;
 
             if (remainingTime <= TimeSpan.Zero)
             {
                 return;
             }
 
-            if (remainingTime > TimeSpan.FromMilliseconds(2))
-            {
-                Thread.Sleep(remainingTime - TimeSpan.FromMilliseconds(2));
-            }
+            await Task.Delay(remainingTime);
+        }
 
-            while (stopwatch.Elapsed < remainingTime)
-            {
-                Thread.SpinWait(50);
-            }
+        private DateTime FindInitialTime(string firstFile)
+        {
+            using CaptureFileReaderDevice reader = new CaptureFileReaderDevice(firstFile);
+            reader.Open();
+
+            PacketCapture packetCapture;
+            reader.GetNextPacket(out packetCapture);
+
+            RawCapture packet = packetCapture.GetPacket();
+
+            return packet.Timeval.Date;
         }
     }
 }
