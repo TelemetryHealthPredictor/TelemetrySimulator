@@ -2,8 +2,10 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
+using Microsoft.Extensions.Options;
 using SharpPcap;
 using SharpPcap.LibPcap;
+using Telemetry_Simulator.Config;
 
 namespace Telemetry_Simulator.Services
 {
@@ -12,20 +14,24 @@ namespace Telemetry_Simulator.Services
         private DateTime initialTime;
         private DateTime simStartTime;
 
-        public async Task StartSimulation(LibPcapLiveDevice device, List<string> pcapFiles)
+        private readonly Boolean _offlineModeOn;
+
+        private int count = 1;
+
+        public TelemetrySimulator(IOptions<ModeConfig> modeOptions)
         {
-            initialTime = FindInitialTime(pcapFiles[0]);
+            _offlineModeOn = modeOptions.Value.OfflineModeOn;
+        }
+
+        public async Task StartSimulation(LibPcapLiveDevice device, string filePath)
+        {
+            initialTime = FindInitialTime(filePath);
             simStartTime = DateTime.Now;
 
-            foreach (string filePath in pcapFiles)
-            {
-                using CaptureFileReaderDevice reader = new CaptureFileReaderDevice(filePath);
-                reader.Open();
+            using CaptureFileReaderDevice reader = new CaptureFileReaderDevice(filePath);
+            reader.Open();
 
-                Console.WriteLine($"Handling file {filePath}");
-
-                await HandleFile(reader, device);
-            }
+            await HandleFile(reader, device);
         }
 
         private async Task HandleFile(CaptureFileReaderDevice reader, LibPcapLiveDevice device)
@@ -38,17 +44,18 @@ namespace Telemetry_Simulator.Services
 
                 DateTime curPacketTime = packet.Timeval.Date;
 
-                await WaitForSend(curPacketTime);
+                if (!_offlineModeOn)
+                {
+                    await WaitForSend(curPacketTime);
+                }
 
-                Console.WriteLine($"Device: {device.Description}");
-
-                Console.WriteLine($"Packet: {packet.Data}");
+                Console.WriteLine($"Packet {count++}");
 
                 device.SendPacket(packet.Data);
             }
         }
 
-        private async Task WaitForSend(DateTime curPacketTime)
+        private Task WaitForSend(DateTime curPacketTime)
         {
             TimeSpan timeToElapse = curPacketTime - initialTime;
             TimeSpan elapsedTime = DateTime.Now - simStartTime;
@@ -56,10 +63,10 @@ namespace Telemetry_Simulator.Services
 
             if (remainingTime <= TimeSpan.Zero)
             {
-                return;
+                return Task.CompletedTask;
             }
 
-            await Task.Delay(remainingTime);
+            return Task.Delay(remainingTime);
         }
 
         private DateTime FindInitialTime(string firstFile)

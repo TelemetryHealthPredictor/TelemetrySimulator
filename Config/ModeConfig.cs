@@ -4,8 +4,8 @@ using System.Text;
 
 namespace Telemetry_Simulator.Config
 {
-    public class FolderConfig
+    public class ModeConfig
     {
-        public string FolderPath { get; set; } = string.Empty;
+        public Boolean OfflineModeOn { get; set; }
     }
 }

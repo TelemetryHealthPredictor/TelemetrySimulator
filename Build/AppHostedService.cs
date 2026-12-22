@@ -2,34 +2,38 @@
 using System.Collections.Generic;
 using System.Text;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using SharpPcap;
 using SharpPcap.LibPcap;
+using Telemetry_Simulator.Config;
 using Telemetry_Simulator.Services;
 
 namespace Telemetry_Simulator.Build
 {
     public class AppHostedService : BackgroundService
     {
-        private readonly FileHandler fileHandler;
+        private readonly string filePath;
         private readonly CaptureDeviceService deviceService;
         private readonly TelemetrySimulator telemetrySimulator;
+        private readonly IHostApplicationLifetime _lifetime;
 
-        public AppHostedService(
-            FileHandler fileHandler,
+        public AppHostedService
+        (
             CaptureDeviceService deviceService,
-            TelemetrySimulator telemetrySimulator)
+            TelemetrySimulator telemetrySimulator,
+            IOptions<FileConfig> fileOptions,
+            IHostApplicationLifetime lifetime
+        )
         {
-            this.fileHandler = fileHandler;
             this.deviceService = deviceService;
             this.telemetrySimulator = telemetrySimulator;
+            filePath = fileOptions.Value.FilePath;
+            _lifetime = lifetime;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            List<string> pcapFiles;
             LibPcapLiveDevice device;
-
-            pcapFiles = fileHandler.GetFiles();
 
             device = deviceService.Device;
 
@@ -37,11 +41,10 @@ namespace Telemetry_Simulator.Build
             {
                 device.Open(DeviceModes.Promiscuous);
 
-                _ = telemetrySimulator.StartSimulation(device, pcapFiles);
+                await telemetrySimulator.StartSimulation(device, filePath);
             }
 
-            Console.WriteLine("\nDone. Press Enter to exit.");
-            Console.ReadLine();
+            _lifetime.StopApplication();
         }
     }
 }

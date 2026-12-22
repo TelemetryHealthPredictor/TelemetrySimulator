@@ -12,9 +12,11 @@ namespace Telemetry_Simulator.Build
     {
         public static void AddAppServices(this IHostApplicationBuilder builder)
         {
-            builder.Services.Configure<FolderConfig>
-                (builder.Configuration.GetSection(nameof(FolderConfig)));
-            builder.Services.AddSingleton<FileHandler>();
+            builder.Services.Configure<ModeConfig>
+                (builder.Configuration.GetSection(nameof(ModeConfig)));
+
+            builder.Services.Configure<FileConfig>
+                (builder.Configuration.GetSection(nameof(FileConfig)));
 
             builder.Services.Configure<CaptureDeviceConfig>
                 (builder.Configuration.GetSection(nameof(CaptureDeviceConfig)));
