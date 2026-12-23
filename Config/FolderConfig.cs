@@ -4,8 +4,8 @@ using System.Text;
 
 namespace Telemetry_Simulator.Config
 {
-    public class FileConfig
+    public class FolderConfig
     {
-        public string FilePath { get; set; } = string.Empty;
+        public string FolderPath { get; set; } = string.Empty;
     }
 }

@@ -14,17 +14,28 @@ namespace Telemetry_Simulator.Services
         private DateTime initialTime;
         private DateTime simStartTime;
 
-        private readonly Boolean _offlineModeOn;
+        private readonly bool _offlineModeOn;
 
-        private int count = 1;
+        private int count;
 
         public TelemetrySimulator(IOptions<ModeConfig> modeOptions)
         {
             _offlineModeOn = modeOptions.Value.OfflineModeOn;
         }
 
-        public async Task StartSimulation(LibPcapLiveDevice device, string filePath)
+        public async Task StartSimulation(LibPcapLiveDevice device, List<string> pcapFiles)
         {
+            foreach (string filePath in pcapFiles)
+            {
+                Console.WriteLine($"Handling file {filePath}");
+
+                await SimulateFile(device, filePath);
+            }
+        }
+
+        private async Task SimulateFile(LibPcapLiveDevice device, string filePath)
+        {
+            count = 1;
             initialTime = FindInitialTime(filePath);
             simStartTime = DateTime.Now;
 

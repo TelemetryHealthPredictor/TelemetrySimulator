@@ -15,13 +15,14 @@ namespace Telemetry_Simulator.Build
             builder.Services.Configure<ModeConfig>
                 (builder.Configuration.GetSection(nameof(ModeConfig)));
 
-            builder.Services.Configure<FileConfig>
-                (builder.Configuration.GetSection(nameof(FileConfig)));
+            builder.Services.Configure<FolderConfig>
+                (builder.Configuration.GetSection(nameof(FolderConfig)));
 
             builder.Services.Configure<CaptureDeviceConfig>
                 (builder.Configuration.GetSection(nameof(CaptureDeviceConfig)));
             builder.Services.AddSingleton<CaptureDeviceService>();
 
+            builder.Services.AddSingleton<FileHandler>();
             builder.Services.AddSingleton<TelemetrySimulator>();
 
             builder.Services.AddHostedService<AppHostedService>();

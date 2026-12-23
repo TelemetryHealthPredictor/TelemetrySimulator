@@ -8,17 +8,17 @@ namespace Telemetry_Simulator.Services
 {
     public class FileHandler
     {
-        private readonly string filePath;
+        private readonly string folderPath;
 
-        public FileHandler(IOptions<FileConfig> options)
+        public FileHandler(IOptions<FolderConfig> options)
         {
-            filePath = options.Value.FilePath;
+            folderPath = options.Value.FolderPath;
         }
 
         public List<string> GetFiles()
         {
-            List<string> pcapFiles = Directory.GetFiles(filePath, "*.pcap*")
-                .OrderBy(f => int.Parse(Path.GetFileNameWithoutExtension(f)))
+            List<string> pcapFiles = Directory.GetFiles(folderPath, "*.pcap*")
+                .OrderBy(f => long.Parse(Path.GetFileNameWithoutExtension(f)))
                 .ToList();
 
             if (pcapFiles.Count == 0)
