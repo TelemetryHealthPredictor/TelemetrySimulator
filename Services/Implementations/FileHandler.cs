@@ -3,10 +3,11 @@ using System.Collections.Generic;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Telemetry_Simulator.Config;
+using Telemetry_Simulator.Services.Abstractions;
 
-namespace Telemetry_Simulator.Services
+namespace Telemetry_Simulator.Services.Implementations
 {
-    public class FileHandler
+    public class FileHandler : IFileHandler
     {
         private readonly string folderPath;
 
