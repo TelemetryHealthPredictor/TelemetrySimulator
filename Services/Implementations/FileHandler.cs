@@ -3,10 +3,11 @@ using System.Collections.Generic;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Telemetry_Simulator.Config;
+using Telemetry_Simulator.Services.Abstractions;
 
-namespace Telemetry_Simulator.Services
+namespace Telemetry_Simulator.Services.Implementations
 {
-    public class FileHandler
+    public class FileHandler : IFileHandler
     {
         private readonly string folderPath;
 
@@ -17,7 +18,9 @@ namespace Telemetry_Simulator.Services
 
         public List<string> GetFiles()
         {
-            List<string> pcapFiles = Directory.GetFiles(folderPath, "*.pcap*").ToList();
+            List<string> pcapFiles = Directory.GetFiles(folderPath, "*.pcap*")
+                .OrderBy(f => long.Parse(Path.GetFileNameWithoutExtension(f)))
+                .ToList();
 
             if (pcapFiles.Count == 0)
             {

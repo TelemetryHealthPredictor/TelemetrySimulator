@@ -5,26 +5,17 @@ using Microsoft.Extensions.Options;
 using SharpPcap;
 using SharpPcap.LibPcap;
 using Telemetry_Simulator.Config;
+using Telemetry_Simulator.Services.Abstractions;
 
-namespace Telemetry_Simulator.Services
+namespace Telemetry_Simulator.Services.Implementations
 {
-    public class CaptureDeviceService
+    public class CaptureDeviceService : ICaptureDeviceService
     {
         private readonly string CaptureDeviceDescription;
 
         public LibPcapLiveDevice Device
         {
-            get
-            {
-                LibPcapLiveDeviceList devices = LibPcapLiveDeviceList.Instance;
-
-                if (devices.Count == 0)
-                {
-                    throw new Exception("No capture-capable network devices found.");
-                }
-
-                return GetDeviceByDescription(devices);
-            }
+            get => GetDeviceByDescription();
         }
 
         public CaptureDeviceService(IOptions<CaptureDeviceConfig> options)
@@ -32,8 +23,15 @@ namespace Telemetry_Simulator.Services
             CaptureDeviceDescription = options.Value.DeviceDesc;
         }
 
-        private LibPcapLiveDevice GetDeviceByDescription(LibPcapLiveDeviceList devices)
+        private LibPcapLiveDevice GetDeviceByDescription()
         {
+            LibPcapLiveDeviceList devices = LibPcapLiveDeviceList.Instance;
+
+            if (devices.Count == 0)
+            {
+                throw new Exception("No capture-capable network devices found.");
+            }
+
             LibPcapLiveDevice? device = null;
 
             foreach (LibPcapLiveDevice d in devices)
